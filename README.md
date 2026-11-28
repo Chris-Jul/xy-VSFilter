@@ -1,3 +1,27 @@
+# XySubFilter Hotkeys v1.0 (x64)
+
+Custom XySubFilter with libass, based on upstream 20260721. Tested binary supports real-time vertical subtitle positioning in Kodi DSPlayer with madVR.
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| **Ctrl + F7** | Move subtitles up |
+| **Ctrl + F8** | Move subtitles down |
+| **Ctrl + F9** | Reset position |
+
+Each press moves subtitles by 10 render units. Hold a shortcut for continuous movement (300 ms initial delay, 50 ms repeat). Reset restores the text bottom margin to 34 and the original bitmap subtitle position. Supports SRT and PGS. No additional AutoHotkey script is required.
+
+## Download and installation
+
+See [Releases](https://github.com/Chris-Jul/xy-VSFilter/releases) for published binaries when available. Close the player, back up the existing DLL and replace it with the x64 DLL, or use the included installation script for a new installation.
+
+## Source status
+
+The [subtitle-hotkeys branch](https://github.com/Chris-Jul/xy-VSFilter/tree/subtitle-hotkeys) contains reconstructed hotkey source. The original tested binary was preserved, but exact source equivalence has not yet been established. The reconstructed source requires a fresh build and validation.
+
+---
+
 ## What is this
 This is a subtitle render filter for directshow video players such as mpc-hc/mpc-be, potplayer with madVR, which use libass to render ASS and SSA format subtitles, and origns from https://github.com/Cyberbeing/xy-VSFilter/pull/16, named XySubFilter with libass.
 
