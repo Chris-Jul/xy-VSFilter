@@ -1535,6 +1535,47 @@ DWORD XySubFilter::ThreadProc()
 // ISubRenderProvider
 //
 
+class VerticalSubtitleFrame : public XySubRenderFrameWrapper2
+{
+    int m_offset;
+public:
+    VerticalSubtitleFrame(IXySubRenderFrame* frame, ULONGLONG context, int offset)
+        : XySubRenderFrameWrapper2(frame, context), m_offset(offset)
+    {
+        RECT clip = {};
+        int count = 0;
+        if (SUCCEEDED(frame->GetClipRect(&clip)) && SUCCEEDED(frame->GetBitmapCount(&count)))
+        {
+            LONG top = LONG_MAX, bottom = LONG_MIN;
+            for (int i = 0; i < count; ++i)
+            {
+                POINT pos = {}; SIZE size = {}; ULONGLONG id = 0;
+                LPCVOID pixels = NULL; int pitch = 0;
+                if (SUCCEEDED(frame->GetBitmap(i, &id, &pos, &size, &pixels, &pitch)))
+                {
+                    if (pos.y < top) top = pos.y;
+                    if (pos.y + size.cy > bottom) bottom = pos.y + size.cy;
+                }
+            }
+            if (top != LONG_MAX && bottom != LONG_MIN)
+            {
+                LONG low = clip.top - top, high = clip.bottom - bottom;
+                if (low <= high)
+                {
+                    if (m_offset < low) m_offset = low;
+                    if (m_offset > high) m_offset = high;
+                }
+            }
+        }
+    }
+    STDMETHODIMP GetBitmap(int index, ULONGLONG* id, POINT* position, SIZE* size, LPCVOID* pixels, int* pitch) override
+    {
+        HRESULT hr = XySubRenderFrameWrapper2::GetBitmap(index, id, position, size, pixels, pitch);
+        if (SUCCEEDED(hr) && position) position->y += m_offset;
+        return hr;
+    }
+};
+
 STDMETHODIMP XySubFilter::RequestFrame( REFERENCE_TIME start, REFERENCE_TIME stop, LPVOID context )
 {
     TRACE_RENDERER_REQUEST_TIMING("Look up subpic for start:"<<start
@@ -1560,6 +1601,47 @@ STDMETHODIMP XySubFilter::RequestFrame( REFERENCE_TIME start, REFERENCE_TIME sto
         REFERENCE_TIME now = subtitleStart; //NOTE: It seems that the physically right way is (start + stop) / 2, but...
         m_last_requested = now;
 
+        DWORD foregroundPid = 0;
+        GetWindowThreadProcessId(GetForegroundWindow(), &foregroundPid);
+        int key = 0;
+        if (foregroundPid == GetCurrentProcessId() &&
+            (GetAsyncKeyState(VK_CONTROL) & 0x8000) &&
+            !(GetAsyncKeyState(VK_MENU) & 0x8000) &&
+            !(GetAsyncKeyState(VK_SHIFT) & 0x8000))
+        {
+            if (GetAsyncKeyState(VK_F9) & 0x8000) key = 3;
+            else if (GetAsyncKeyState(VK_F7) & 0x8000) key = 1;
+            else if (GetAsyncKeyState(VK_F8) & 0x8000) key = 2;
+        }
+        ULONGLONG tick = GetTickCount64();
+        if (!key) m_hotkeyHeld = 0;
+        else if (key != m_hotkeyHeld || (key != 3 && tick >= m_hotkeyNext))
+        {
+            bool first = key != m_hotkeyHeld;
+            m_hotkeyHeld = key;
+            m_hotkeyNext = tick + (first ? 300 : 50);
+            if (key == 3)
+            {
+                m_hotkeyOffset = 0;
+                STSStyle style;
+                if (SUCCEEDED(get_TextSettings(&style)))
+                {
+                    CRect margins = style.marginRect.get();
+                    margins.bottom = 34;
+                    style.marginRect = margins;
+                    put_TextSettings(&style);
+                }
+            }
+            else
+            {
+                m_hotkeyOffset += key == 1 ? -10 : 10;
+                if (m_hotkeyOffset < -2160) m_hotkeyOffset = -2160;
+                if (m_hotkeyOffset > 2160) m_hotkeyOffset = 2160;
+            }
+            ++m_context_id;
+        }
+
+
         if(m_sub_provider)
         {
             hr = m_sub_provider->RequestFrame(&sub_render_frame, now);
@@ -1570,7 +1652,7 @@ STDMETHODIMP XySubFilter::RequestFrame( REFERENCE_TIME start, REFERENCE_TIME sto
             }
             if (sub_render_frame)
             {
-                sub_render_frame = DEBUG_NEW XySubRenderFrameWrapper2(sub_render_frame, m_context_id);
+                sub_render_frame = DEBUG_NEW VerticalSubtitleFrame(sub_render_frame, m_context_id, m_hotkeyOffset);
 #ifdef SUBTITLE_FRAME_DUMP_FILE
                 if (now >= m_dump_subtitle_frame_start_rt && now < m_dump_subtitle_frame_end_rt)
                 {
