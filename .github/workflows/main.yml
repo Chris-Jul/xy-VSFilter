@@ -1,6 +1,9 @@
 name: C/C++ CI
 
-on: [push]
+on:
+  push:
+    branches: [subtitle-hotkeys]
+  workflow_dispatch:
 
 jobs:
   build-win:
@@ -8,7 +11,6 @@ jobs:
     strategy:
       matrix:
         include:
-        - platform: 'Win32'
         - platform: 'x64'
     steps:
       - uses: actions/checkout@v4
@@ -17,7 +19,7 @@ jobs:
       - name: install submodules
         shell: cmd
         run: |
-          git submodule update --init --recursive --remote
+          git submodule update --init --recursive
       - name: install nasm
         shell: cmd
         run: |
