@@ -45,3 +45,5 @@ jobs:
         with:
           name: xysubfilter_with_libass-${{ matrix.platform }}
           path: dist
+
+# Trigger validation after enabling GitHub Actions.
