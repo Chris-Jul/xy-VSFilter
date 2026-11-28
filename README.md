@@ -14,11 +14,11 @@ Each press moves subtitles by 10 render units. Hold a shortcut for continuous mo
 
 ## Download and installation
 
-See [Releases](https://github.com/Chris-Jul/xy-VSFilter/releases) for published binaries when available. Close the player, back up the existing DLL and replace it with the x64 DLL, or use the included installation script for a new installation.
+[Download XySubFilter Hotkeys v1.0 (x64)](https://github.com/Chris-Jul/xy-VSFilter/releases/download/20260721-Hotkeys-v1.0/XySubFilter-Hotkeys-v1.0-x64.zip). Close the player, back up the existing DLL and replace it with the x64 DLL, or use the included installation script for a new installation.
 
 ## Source status
 
-The [subtitle-hotkeys branch](https://github.com/Chris-Jul/xy-VSFilter/tree/subtitle-hotkeys) contains reconstructed hotkey source. The original tested binary was preserved, but exact source equivalence has not yet been established. The reconstructed source requires a fresh build and validation.
+The [subtitle-hotkeys branch](https://github.com/Chris-Jul/xy-VSFilter/tree/subtitle-hotkeys) contains reconstructed hotkey source. The reconstructed source has been compiled and tested in Kodi DSPlayer with madVR. The published binary corresponds to commit `176bce7f96e5253925c45082a78da5d37856b27a`.
 
 ---
 
