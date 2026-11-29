@@ -1,24 +1,30 @@
-# XySubFilter Hotkeys v1.0 (x64)
+# XySubFilter Hotkeys v1.1 (x64)
 
-Custom XySubFilter with libass, based on upstream 20260721. Tested binary supports real-time vertical subtitle positioning in Kodi DSPlayer with madVR.
+Custom XySubFilter with libass, based on upstream 20260721. Hotkeys v1.1 adds configurable keyboard shortcuts in the native **Hotkeys** property tab and real-time vertical subtitle positioning. Built with GitHub Actions and tested in Kodi DSPlayer with madVR.
 
-## Keyboard shortcuts
+## Default keyboard shortcuts
 
-| Shortcut | Action |
-| --- | --- |
-| **Ctrl + F7** | Move subtitles up |
-| **Ctrl + F8** | Move subtitles down |
-| **Ctrl + F9** | Reset position |
+- **Ctrl + F7** — Move subtitles up
+- **Ctrl + F8** — Move subtitles down
+- **Ctrl + F9** — Reset subtitle position
+- **Ctrl + F10** — Open XySubFilter properties
 
-Each press moves subtitles by 10 render units. Hold a shortcut for continuous movement (300 ms initial delay, 50 ms repeat). Reset restores the text bottom margin to 34 and the original bitmap subtitle position. Supports SRT and PGS. No additional AutoHotkey script is required.
+All four shortcuts are configurable. The Hotkeys tab supports Ctrl, Alt, Shift and single-key shortcuts, per-action and global enable/disable, duplicate detection, restore defaults and persistent settings. Changes apply without restarting the player.
+
+Vertical movement is 10 render units per step, with an initial 300 ms key-repeat delay and subsequent 50 ms repeats. Reset restores the text bottom margin to 34 and the original bitmap subtitle position. No changes to Kodi, madVR or subtitle files are needed.
 
 ## Download and installation
 
-[Download XySubFilter Hotkeys v1.0 (x64)](https://github.com/Chris-Jul/xy-VSFilter/releases/download/20260721-Hotkeys-v1.0/XySubFilter-Hotkeys-v1.0-x64.zip). Close the player, back up the existing DLL and replace it with the x64 DLL, or use the included installation script for a new installation.
+**[Download XySubFilter Hotkeys v1.1 (x64)](https://github.com/Chris-Jul/xy-VSFilter/releases/download/20260721-Hotkeys-v1.1/XySubFilter-Hotkeys-v1.1-x64.zip)**
 
-## Source status
+Close your player, back up your existing XySubFilter.dll, replace it with the v1.1 x64 DLL, and register it using `regsvr32` with administrator rights if necessary (the new Hotkeys property page requires COM registration). Restart the player.
 
-The [subtitle-hotkeys branch](https://github.com/Chris-Jul/xy-VSFilter/tree/subtitle-hotkeys) contains reconstructed hotkey source. The reconstructed source has been compiled and tested in Kodi DSPlayer with madVR. The published binary corresponds to commit `176bce7f96e5253925c45082a78da5d37856b27a`.
+Previous stable release: [Hotkeys v1.0](https://github.com/Chris-Jul/xy-VSFilter/releases/tag/20260721-Hotkeys-v1.0).
+
+## Source and validation
+
+The [subtitle-hotkeys-v1.1 branch](https://github.com/Chris-Jul/xy-VSFilter/tree/subtitle-hotkeys-v1.1) contains the v1.1 sources. The published v1.1 tag and the successful x64 GitHub Actions build both reference commit `e4641a50f508d2a645e3bc1a53a960200fb6850e`. The release ZIP matches the build artifact (SHA-256 `8fd8ab9c7e2d523a70e04cdc7266a5a9e7d8d41dee6e244cce90a863a9477cb9`).
+
 
 ---
 
