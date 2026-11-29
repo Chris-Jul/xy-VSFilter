@@ -1273,6 +1273,8 @@ bool CDVSAboutPPage::OnMessage(UINT uMsg, WPARAM wParam, LPARAM lParam)
             else
                 version.Format("%ls %s\nxy-VSFilter\nCopyright 2001-2012 Yu Zhuohuang, Gabest et. al.", str_name.GetString(), XY_ABOUT_VERSION_STR);
 
+            if (str_name.Find(L"XySubFilter") >= 0)
+                version += "\nHotkeys v1.1 - Chris-Jul";
             SetDlgItemTextA( m_Dlg, IDC_VERSION, version.GetString() );
             break;
         }
