@@ -2,7 +2,7 @@ name: C/C++ CI
 
 on:
   push:
-    branches: [subtitle-hotkeys]
+    branches: [subtitle-hotkeys-v1.1]
   workflow_dispatch:
 
 jobs:
