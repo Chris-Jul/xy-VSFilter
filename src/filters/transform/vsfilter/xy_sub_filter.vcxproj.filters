@@ -94,6 +94,9 @@
     <ClInclude Include="StyleEditorDialog.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="SubtitleHotkeys.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="Systray.h">
       <Filter>Header Files</Filter>
     </ClInclude>

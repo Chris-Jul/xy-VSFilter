@@ -26,7 +26,7 @@
 #include "../../../DSUtil/DSUtil.h"
 
 // hWnd == INVALID_HANDLE_VALUE - get name, hWnd != INVALID_HANDLE_VALUE - show ppage
-static TCHAR* CallPPage(IFilterGraph* pGraph, int idx, HWND hWnd);
+static TCHAR* CallPPage(IFilterGraph* pGraph, int idx, HWND hWnd, SystrayIconData* data = nullptr);
 
 static HHOOK g_hHook = (HHOOK)INVALID_HANDLE_VALUE;
 
@@ -261,6 +261,11 @@ LRESULT CSystrayWindow::OnNotifyIcon(WPARAM wParam, LPARAM lParam)
 	{
 		case WM_LBUTTONDBLCLK:
 		{
+            if (m_tbid->open_properties)
+            {
+                m_tbid->open_properties();
+                break;
+            }
             if (!m_properties_page_showing)
             {
                 m_properties_page_showing = true;
@@ -404,7 +409,7 @@ LRESULT CSystrayWindow::OnNotifyIcon(WPARAM wParam, LPARAM lParam)
 						hWnd = hwnd;
 				}
 
-				CallPPage(m_tbid->graph, id&0xff, hWnd);
+				CallPPage(m_tbid->graph, id&0xff, hWnd, m_tbid);
 			}
 			else if ((id & BACKEND_MENU_BASE) == BACKEND_MENU_BASE) {
 				if (m_tbid->set_backend) {
@@ -505,7 +510,7 @@ void DeleteSystray(HANDLE *pSystrayThread, SystrayIconData* data )
 // TODO: replace this function
 
 // hWnd == INVALID_HANDLE_VALUE - get name, hWnd != INVALID_HANDLE_VALUE - show ppage
-static TCHAR* CallPPage(IFilterGraph* pGraph, int idx, HWND hWnd)
+static TCHAR* CallPPage(IFilterGraph* pGraph, int idx, HWND hWnd, SystrayIconData* data)
 {
 	int i = 0;
 	//bool fFound = false;
@@ -538,7 +543,11 @@ static TCHAR* CallPPage(IFilterGraph* pGraph, int idx, HWND hWnd)
 	{
 		if(hWnd != INVALID_HANDLE_VALUE)
 		{
-			ShowPPage(pFilter, hWnd);
+			if (data && data->open_properties &&
+			    pFilter == CComQIPtr<IBaseFilter>(data->dvs).p)
+				data->open_properties();
+			else
+				ShowPPage(pFilter, hWnd);
 		}
 		else
 		{

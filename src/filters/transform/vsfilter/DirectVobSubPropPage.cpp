@@ -21,6 +21,10 @@
 
 #include "stdafx.h"
 #include <commdlg.h>
+#ifdef XY_SUB_FILTER_DLL
+#include <commctrl.h>
+#pragma comment(lib, "comctl32.lib")
+#endif
 #include <afxdlgs.h>
 #include "DirectVobSubFilter.h"
 #include "DirectVobSubPropPage.h"
@@ -1244,6 +1248,194 @@ void CDVSMorePPage::UpdateControlData(bool fSave)
     }
 }
 
+#ifdef XY_SUB_FILTER_DLL
+namespace
+{
+    const wchar_t* const HotkeyActions[] = {
+        L"Move subtitles up", L"Move subtitles down",
+        L"Reset subtitle position", L"Open XySubFilter properties"
+    };
+
+    bool IsNavigationTab(WPARAM key)
+    {
+        return key == VK_TAB &&
+            !(SubtitleHotkeys::ModifierState() & (SubtitleHotkeys::Ctrl | SubtitleHotkeys::Alt));
+    }
+}
+
+CXySubFilterHotkeysPPage::CXySubFilterHotkeysPPage(LPUNKNOWN lpunk, HRESULT* phr)
+    : CBasePropertyPage(NAME("XySubFilter Hotkeys"), lpunk, IDD_XYHOTKEYSPAGE, IDD_XYHOTKEYSPAGE)
+{
+}
+
+HRESULT CXySubFilterHotkeysPPage::OnConnect(IUnknown* object)
+{
+    CComQIPtr<IXySubtitleHotkeys> filter(object);
+    if (!filter)
+        return E_NOINTERFACE;
+    const HRESULT hr = filter->GetHotkeySettings(&m_settings);
+    if (FAILED(hr))
+        return hr;
+    filter->ConfigureHotkeys(TRUE);
+    m_filter = filter;
+    return S_OK;
+}
+
+HRESULT CXySubFilterHotkeysPPage::OnDisconnect()
+{
+    if (m_filter)
+    {
+        m_filter->ConfigureHotkeys(FALSE);
+        m_filter.Release();
+    }
+    return S_OK;
+}
+
+HRESULT CXySubFilterHotkeysPPage::OnActivate()
+{
+    for (UINT_PTR action = 0; action < SubtitleHotkeys::Count; ++action)
+    {
+        HWND editor = GetDlgItem(m_Dlg, IDC_HOTKEY_FIRST + static_cast<int>(action));
+        if (!SetWindowSubclass(editor, CaptureKey, action, reinterpret_cast<DWORD_PTR>(this)))
+            EnableWindow(editor, FALSE);
+    }
+    ShowSettings(m_Dlg);
+    return S_OK;
+}
+
+void CXySubFilterHotkeysPPage::ShowChord(HWND editor, int action)
+{
+    using namespace SubtitleHotkeys;
+    const DWORD chord = m_settings.chord[action];
+    CStringW text;
+    if (chord & Ctrl)  text += L"Ctrl + ";
+    if (chord & Alt)   text += L"Alt + ";
+    if (chord & Shift) text += L"Shift + ";
+
+    const UINT key = chord & 0xffu;
+    const UINT scan = MapVirtualKeyW(key, MAPVK_VK_TO_VSC_EX);
+    LONG keyNameParam = (scan & 0xffu) << 16;
+    if (scan & 0xff00u)
+        keyNameParam |= 1 << 24;
+
+    WCHAR keyName[64];
+    if (GetKeyNameTextW(keyNameParam, keyName, _countof(keyName)))
+        text += keyName;
+    else
+        text.AppendFormat(L"VK 0x%02X", key);
+    SetWindowTextW(editor, text);
+}
+
+void CXySubFilterHotkeysPPage::ShowSettings(HWND dialog)
+{
+    CheckDlgButton(dialog, IDC_HOTKEY_ENABLE, m_settings.enabled ? BST_CHECKED : BST_UNCHECKED);
+    for (int action = 0; action < SubtitleHotkeys::Count; ++action)
+    {
+        CheckDlgButton(dialog, IDC_HOTKEY_ACTION_FIRST + action,
+            (m_settings.enabledActions & (1u << action)) ? BST_CHECKED : BST_UNCHECKED);
+        ShowChord(GetDlgItem(dialog, IDC_HOTKEY_FIRST + action), action);
+    }
+}
+
+void CXySubFilterHotkeysPPage::MarkDirty()
+{
+    m_bDirty = TRUE;
+    if (m_pPageSite)
+        m_pPageSite->OnStatusChange(PROPPAGESTATUS_DIRTY);
+}
+
+LRESULT CALLBACK CXySubFilterHotkeysPPage::CaptureKey(HWND hwnd, UINT message, WPARAM wParam,
+                                                     LPARAM lParam, UINT_PTR action, DWORD_PTR data)
+{
+    using namespace SubtitleHotkeys;
+    switch (message)
+    {
+    case WM_GETDLGCODE:
+        if (lParam && !IsNavigationTab(reinterpret_cast<const MSG*>(lParam)->wParam))
+            return DLGC_WANTMESSAGE;
+        break;
+    case WM_KEYDOWN:
+    case WM_SYSKEYDOWN:
+        if (IsBindableKey(static_cast<DWORD>(wParam)) && !IsNavigationTab(wParam) &&
+            !(lParam & (1L << 30)) &&
+            !(GetAsyncKeyState(VK_LWIN) & 0x8000) && !(GetAsyncKeyState(VK_RWIN) & 0x8000))
+        {
+            auto* page = reinterpret_cast<CXySubFilterHotkeysPPage*>(data);
+            const DWORD chord = static_cast<DWORD>(wParam) | ModifierState();
+            if (page->m_settings.chord[action] != chord)
+            {
+                page->m_settings.chord[action] = chord;
+                page->ShowChord(hwnd, static_cast<int>(action));
+                page->MarkDirty();
+            }
+        }
+        return 0;
+    case WM_CHAR:
+    case WM_SYSCHAR:
+        return 0;
+    case WM_NCDESTROY:
+        RemoveWindowSubclass(hwnd, CaptureKey, action);
+        break;
+    }
+    return DefSubclassProc(hwnd, message, wParam, lParam);
+}
+
+INT_PTR CXySubFilterHotkeysPPage::OnReceiveMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    if (message == WM_COMMAND && HIWORD(wParam) == BN_CLICKED)
+    {
+        const int id = LOWORD(wParam);
+        if (id == IDC_HOTKEY_DEFAULTS)
+        {
+            m_settings = SubtitleHotkeys::Defaults();
+            ShowSettings(hwnd);
+        }
+        else if (id == IDC_HOTKEY_ENABLE)
+        {
+            m_settings.enabled = IsDlgButtonChecked(hwnd, id) == BST_CHECKED;
+        }
+        else if (id >= IDC_HOTKEY_ACTION_FIRST && id < IDC_HOTKEY_ACTION_FIRST + SubtitleHotkeys::Count)
+        {
+            const DWORD bit = 1u << (id - IDC_HOTKEY_ACTION_FIRST);
+            if (IsDlgButtonChecked(hwnd, id) == BST_CHECKED)
+                m_settings.enabledActions |= bit;
+            else
+                m_settings.enabledActions &= ~bit;
+        }
+        else
+        {
+            return CBasePropertyPage::OnReceiveMessage(hwnd, message, wParam, lParam);
+        }
+        MarkDirty();
+        return TRUE;
+    }
+    return CBasePropertyPage::OnReceiveMessage(hwnd, message, wParam, lParam);
+}
+
+HRESULT CXySubFilterHotkeysPPage::OnApplyChanges()
+{
+    for (int i = 0; i < SubtitleHotkeys::Count; ++i)
+    {
+        for (int j = 0; j < i; ++j)
+        {
+            if (m_settings.chord[i] == m_settings.chord[j])
+            {
+                CStringW error;
+                error.Format(L"\"%s\" and \"%s\" use the same shortcut. Assign a different shortcut to one action.",
+                    HotkeyActions[j], HotkeyActions[i]);
+                MessageBoxW(m_Dlg, error, L"Duplicate hotkey", MB_OK | MB_ICONWARNING);
+                return E_INVALIDARG;
+            }
+        }
+    }
+
+    const HRESULT hr = m_filter->SetHotkeySettings(&m_settings);
+    if (FAILED(hr))
+        MessageBoxW(m_Dlg, L"The hotkey settings could not be saved.", L"XySubFilter Hotkeys", MB_OK | MB_ICONERROR);
+    return hr;
+}
+#endif
+
 /* CDVSAboutPPage */
 
 CDVSAboutPPage::CDVSAboutPPage( LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName/*=NAME("About Property Page")*/ )
@@ -1273,8 +1465,10 @@ bool CDVSAboutPPage::OnMessage(UINT uMsg, WPARAM wParam, LPARAM lParam)
             else
                 version.Format("%ls %s\nxy-VSFilter\nCopyright 2001-2012 Yu Zhuohuang, Gabest et. al.", str_name.GetString(), XY_ABOUT_VERSION_STR);
 
-            if (str_name.Find(L"XySubFilter") >= 0)
-                version += "\nHotkeys v1.1 - Chris-Jul";
+#ifdef XY_SUB_FILTER_DLL
+            if (CComQIPtr<IXySubtitleHotkeys>(m_pDirectVobSubXy).p)
+                SetDlgItemTextW(m_Dlg, IDC_HOTKEYS_VERSION, L"Hotkeys v1.1 \u2013 Chris-Jul");
+#endif
             SetDlgItemTextA( m_Dlg, IDC_VERSION, version.GetString() );
             break;
         }

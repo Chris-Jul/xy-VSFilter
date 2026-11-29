@@ -54,7 +54,7 @@ extern IPin* InsertFilter(IPin* pPin, CString DisplayName, IGraphBuilder* pGB);
 extern void ExtractMediaTypes(IPin* pPin, CAtlArray<GUID>& types);
 extern void ExtractMediaTypes(IPin* pPin, CAtlList<CMediaType>& mts);
 extern void ShowPPage(CString DisplayName, HWND hParentWnd);
-extern void ShowPPage(IUnknown* pUnknown, HWND hParentWnd);
+extern void ShowPPage(IUnknown* pUnknown, HWND hParentWnd, const GUID* firstPage = nullptr);
 extern CLSID GetCLSID(IBaseFilter* pBF);
 extern CLSID GetCLSID(IPin* pPin);
 extern bool IsCLSIDRegistered(LPCTSTR clsid);

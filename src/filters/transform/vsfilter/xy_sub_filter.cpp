@@ -18,6 +18,7 @@
 #include <evr.h>
 
 #include "SubFrame.h"
+#include "../../../DSUtil/DSUtil.h"
 
 #if ENABLE_XY_LOG_RENDERER_REQUEST
 #  define TRACE_RENDERER_REQUEST(msg) XY_LOG_TRACE(msg)
@@ -34,6 +35,19 @@
 #endif
 
 using namespace DirectVobSubXyOptions;
+
+namespace
+{
+    const TCHAR HotkeyProfile[] = _T("SubtitleHotkeys");
+    const TCHAR HotkeyProfileValue[] = _T("SettingsV1");
+
+    struct PropertiesRequest
+    {
+        XySubFilter* filter;
+        HMODULE module;
+        bool hotkeysFirst;
+    };
+}
 
 const SubRenderOptionsImpl::OptionMap options[] = 
 {
@@ -250,6 +264,21 @@ XySubFilter::XySubFilter( LPUNKNOWN punk,
     m_tbid.graph = NULL;
     m_tbid.fRunOnce = false;
     m_tbid.fShowIcon = true;
+    m_tbid.open_properties = [this]() { OpenProperties(false); };
+
+    BYTE* profile = nullptr;
+    UINT size = 0;
+    if (theApp.GetProfileBinary(HotkeyProfile, HotkeyProfileValue, &profile, &size))
+    {
+        SubtitleHotkeys::Settings settings;
+        if (size == sizeof(settings))
+        {
+            memcpy(&settings, profile, size);
+            if (SubtitleHotkeys::AreValid(settings))
+                m_hotkeys = settings;
+        }
+        delete[] profile;
+    }
     m_tbid.get_backend = [&]() {
         auto backend = NormalizeBackend(m_xy_int_opt[INT_SUBTITLE_RENDER_BACKEND]);
         m_xy_int_opt[INT_SUBTITLE_RENDER_BACKEND] = static_cast<int>(backend);
@@ -318,6 +347,7 @@ STDMETHODIMP XySubFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
         QI(ISubRenderProvider)
         QI(ISubRenderFrame)
         QI(IXySubFilterGraphMutex)
+        QI(IXySubtitleHotkeys)
         (riid==__uuidof(ISubRenderOptions)) ? GetInterface((ISubRenderProvider*)this, ppv) :
         __super::NonDelegatingQueryInterface(riid, ppv);
 }
@@ -1099,7 +1129,7 @@ STDMETHODIMP XySubFilter::GetPages(CAUUID* pPages)
     XY_LOG_INFO(pPages);
     CheckPointer(pPages, E_POINTER);
 
-    pPages->cElems = 5;
+    pPages->cElems = 6;
     pPages->pElems = (GUID*)CoTaskMemAlloc(sizeof(GUID)*pPages->cElems);
 
     if(pPages->pElems == NULL) return E_OUTOFMEMORY;
@@ -1109,9 +1139,133 @@ STDMETHODIMP XySubFilter::GetPages(CAUUID* pPages)
     pPages->pElems[i++] = __uuidof(CXySubFilterMorePPage);
     pPages->pElems[i++] = __uuidof(CXySubFilterTimingPPage);
     pPages->pElems[i++] = __uuidof(CXySubFilterPathsPPage);
+    pPages->pElems[i++] = __uuidof(CXySubFilterHotkeysPPage);
     pPages->pElems[i++] = __uuidof(CXySubFilterAboutPPage);
 
     return NOERROR;
+}
+
+//
+// Hotkeys
+//
+STDMETHODIMP XySubFilter::GetHotkeySettings(SubtitleHotkeys::Settings* settings)
+{
+    CheckPointer(settings, E_POINTER);
+    CAutoLock lock(&m_csFilter);
+    *settings = m_hotkeys;
+    return S_OK;
+}
+
+STDMETHODIMP XySubFilter::SetHotkeySettings(const SubtitleHotkeys::Settings* settings)
+{
+    CheckPointer(settings, E_POINTER);
+    if (!SubtitleHotkeys::AreValid(*settings))
+        return E_INVALIDARG;
+
+    AFX_MANAGE_STATE(AfxGetStaticModuleState());
+    CAutoLock saveLock(&m_csHotkeySave);
+    auto updated = *settings;
+    if (!theApp.WriteProfileBinary(HotkeyProfile, HotkeyProfileValue,
+            reinterpret_cast<BYTE*>(&updated), sizeof(updated)))
+        return E_FAIL;
+
+    CAutoLock lock(&m_csFilter);
+    m_hotkeys = updated;
+    m_hotkeyHeld = 0;
+    m_waitForHotkeyRelease = true;
+    return S_OK;
+}
+
+STDMETHODIMP XySubFilter::ConfigureHotkeys(BOOL configure)
+{
+    CAutoLock lock(&m_csFilter);
+    if (configure)
+        ++m_hotkeyEditors;
+    else if (m_hotkeyEditors)
+        --m_hotkeyEditors;
+    m_hotkeyHeld = 0;
+    m_waitForHotkeyRelease = true;
+    return S_OK;
+}
+
+// Called with m_csFilter held. The order preserves the v1.0 reset priority.
+int XySubFilter::GetPressedHotkey() const
+{
+    using namespace SubtitleHotkeys;
+    if (!m_hotkeys.enabled || m_hotkeyEditors || m_propertiesOpen.load())
+        return 0;
+
+    DWORD foregroundPid = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &foregroundPid);
+    if (foregroundPid != GetCurrentProcessId() ||
+        (GetAsyncKeyState(VK_LWIN) & 0x8000) || (GetAsyncKeyState(VK_RWIN) & 0x8000))
+        return 0;
+
+    const DWORD modifiers = ModifierState();
+    for (const auto action : {Reset, Up, Down, Properties})
+    {
+        const DWORD chord = m_hotkeys.chord[action];
+        if ((m_hotkeys.enabledActions & (1u << action)) &&
+            (chord & Modifiers) == modifiers && (GetAsyncKeyState(chord & 0xffu) & 0x8000))
+            return action + 1;
+    }
+    return 0;
+}
+
+void XySubFilter::OpenProperties(bool hotkeysFirst)
+{
+    if (m_propertiesOpen.exchange(true))
+        return;
+
+    HMODULE module = nullptr;
+    if (!GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+            reinterpret_cast<LPCTSTR>(HotkeyProfile), &module))
+    {
+        m_propertiesOpen = false;
+        return;
+    }
+
+    auto request = new (std::nothrow) PropertiesRequest{this, module, hotkeysFirst};
+    if (request)
+    {
+        AddRef();
+        HANDLE thread = CreateThread(nullptr, 0, PropertiesThread, request, 0, nullptr);
+        if (thread)
+        {
+            CloseHandle(thread);
+            return;
+        }
+        delete request;
+        Release();
+    }
+
+    m_propertiesOpen = false;
+    FreeLibrary(module);
+}
+
+DWORD WINAPI XySubFilter::PropertiesThread(void* context)
+{
+    const auto request = *static_cast<PropertiesRequest*>(context);
+    delete static_cast<PropertiesRequest*>(context);
+    auto* filter = request.filter;
+    if (SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)))
+    {
+        {
+            AFX_MANAGE_STATE(AfxGetStaticModuleState());
+            const GUID* firstPage = request.hotkeysFirst ? &__uuidof(CXySubFilterHotkeysPPage) : nullptr;
+            ShowPPage(static_cast<IBaseFilter*>(filter), nullptr, firstPage);
+        }
+        CoUninitialize();
+    }
+    {
+        CAutoLock lock(&filter->m_csFilter);
+        filter->m_hotkeyHeld = 0;
+        filter->m_waitForHotkeyRelease = true;
+        filter->m_propertiesOpen = false;
+    }
+    filter->Release();
+    FreeLibraryAndExitThread(request.module, 0);
+    return 0;
 }
 
 //
@@ -1601,26 +1755,25 @@ STDMETHODIMP XySubFilter::RequestFrame( REFERENCE_TIME start, REFERENCE_TIME sto
         REFERENCE_TIME now = subtitleStart; //NOTE: It seems that the physically right way is (start + stop) / 2, but...
         m_last_requested = now;
 
-        DWORD foregroundPid = 0;
-        GetWindowThreadProcessId(GetForegroundWindow(), &foregroundPid);
-        int key = 0;
-        if (foregroundPid == GetCurrentProcessId() &&
-            (GetAsyncKeyState(VK_CONTROL) & 0x8000) &&
-            !(GetAsyncKeyState(VK_MENU) & 0x8000) &&
-            !(GetAsyncKeyState(VK_SHIFT) & 0x8000))
+        int key = GetPressedHotkey();
+        if (m_waitForHotkeyRelease)
         {
-            if (GetAsyncKeyState(VK_F9) & 0x8000) key = 3;
-            else if (GetAsyncKeyState(VK_F7) & 0x8000) key = 1;
-            else if (GetAsyncKeyState(VK_F8) & 0x8000) key = 2;
+            if (!key && !m_hotkeyEditors && !m_propertiesOpen.load())
+                m_waitForHotkeyRelease = false;
+            key = 0;
         }
         ULONGLONG tick = GetTickCount64();
         if (!key) m_hotkeyHeld = 0;
-        else if (key != m_hotkeyHeld || (key != 3 && tick >= m_hotkeyNext))
+        else if (key != m_hotkeyHeld || (key <= SubtitleHotkeys::Down + 1 && tick >= m_hotkeyNext))
         {
             bool first = key != m_hotkeyHeld;
             m_hotkeyHeld = key;
             m_hotkeyNext = tick + (first ? 300 : 50);
-            if (key == 3)
+            if (key == SubtitleHotkeys::Properties + 1)
+            {
+                OpenProperties(true);
+            }
+            else if (key == SubtitleHotkeys::Reset + 1)
             {
                 m_hotkeyOffset = 0;
                 STSStyle style;
@@ -1638,7 +1791,8 @@ STDMETHODIMP XySubFilter::RequestFrame( REFERENCE_TIME start, REFERENCE_TIME sto
                 if (m_hotkeyOffset < -2160) m_hotkeyOffset = -2160;
                 if (m_hotkeyOffset > 2160) m_hotkeyOffset = 2160;
             }
-            ++m_context_id;
+            if (key != SubtitleHotkeys::Properties + 1)
+                ++m_context_id;
         }
 
 

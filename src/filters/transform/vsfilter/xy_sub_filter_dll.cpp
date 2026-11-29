@@ -70,6 +70,7 @@ CFactoryTemplate g_Templates[] =
     {L"XySubFilterMorePPage", &__uuidof(CXySubFilterMorePPage), CreateInstance<CXySubFilterMorePPage>},
     {L"XySubFilterTimingPPage", &__uuidof(CXySubFilterTimingPPage), CreateInstance<CXySubFilterTimingPPage>},
     {L"XySubFilterPathsPPage", &__uuidof(CXySubFilterPathsPPage), CreateInstance<CXySubFilterPathsPPage>},
+    {L"XySubFilterHotkeysPPage", &__uuidof(CXySubFilterHotkeysPPage), CreateInstance<CXySubFilterHotkeysPPage>},
     {L"XySubFilterAboutPPage", &__uuidof(CXySubFilterAboutPPage), CreateInstance<CXySubFilterAboutPPage>},
 };
 

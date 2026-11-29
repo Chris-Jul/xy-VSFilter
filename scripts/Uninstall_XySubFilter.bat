@@ -1,2 +1,2 @@
-cd /d "%~dp0"
-regsvr32.exe /u XySubFilter.dll
+@echo off
+"%SystemRoot%\System32\regsvr32.exe" /u "%~dp0XySubFilter.dll"

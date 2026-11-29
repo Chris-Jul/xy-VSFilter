@@ -639,7 +639,7 @@ void ShowPPage(CString DisplayName, HWND hParentWnd)
 	ShowPPage(pBF, hParentWnd);	
 }
 
-void ShowPPage(IUnknown* pUnk, HWND hParentWnd)
+void ShowPPage(IUnknown* pUnk, HWND hParentWnd, const GUID* firstPage)
 {
 	CComQIPtr<ISpecifyPropertyPages> pSPP = pUnk;
 	if(!pSPP) return;
@@ -659,6 +659,19 @@ void ShowPPage(IUnknown* pUnk, HWND hParentWnd)
 	caGUID.pElems = NULL;
 	if(SUCCEEDED(pSPP->GetPages(&caGUID)))
 	{
+		if (firstPage)
+		{
+			for (ULONG i = 1; i < caGUID.cElems; ++i)
+			{
+				if (caGUID.pElems[i] == *firstPage)
+				{
+					const GUID page = caGUID.pElems[i];
+					memmove(caGUID.pElems + 1, caGUID.pElems, i * sizeof(GUID));
+					caGUID.pElems[0] = page;
+					break;
+				}
+			}
+		}
 		IUnknown* lpUnk = NULL;
 		pSPP.QueryInterface(&lpUnk);
 		MyOleCreatePropertyFrame(

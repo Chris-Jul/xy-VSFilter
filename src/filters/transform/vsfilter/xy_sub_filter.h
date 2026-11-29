@@ -4,6 +4,8 @@
 #include "DirectVobSub.h"
 #include "SubRenderIntf.h"
 #include "SubRenderOptionsImpl.h"
+#include "SubtitleHotkeys.h"
+#include <atomic>
 
 class CDirectVobSubFilter;
 
@@ -24,6 +26,7 @@ class XySubFilter
     , public SubRenderOptionsImpl
     , public ISubRenderProvider
     , public IXySubFilterGraphMutex
+    , public IXySubtitleHotkeys
 {
 public:
     friend class SubtitleInputPin2;
@@ -69,6 +72,9 @@ public:
 
     // ISpecifyPropertyPages
     STDMETHODIMP GetPages(CAUUID* pPages);
+    STDMETHODIMP GetHotkeySettings(SubtitleHotkeys::Settings* settings);
+    STDMETHODIMP SetHotkeySettings(const SubtitleHotkeys::Settings* settings);
+    STDMETHODIMP ConfigureHotkeys(BOOL configure);
 
     // IAMStreamSelect
     STDMETHODIMP Count(DWORD* pcStreams); 
@@ -80,6 +86,9 @@ public:
     STDMETHODIMP Disconnect(void);
 private:
     void SetYuvMatrix();
+    void OpenProperties(bool hotkeysFirst);
+    static DWORD WINAPI PropertiesThread(void* context);
+    int GetPressedHotkey() const;
     void SetRgbOutputLevel();
     bool Open();
 
@@ -160,6 +169,11 @@ private:
     ULONGLONG m_context_id;
 
     REFERENCE_TIME m_last_requested;
+    SubtitleHotkeys::Settings m_hotkeys = SubtitleHotkeys::Defaults();
+    CCritSec m_csHotkeySave;
+    unsigned m_hotkeyEditors = 0;
+    bool m_waitForHotkeyRelease = false;
+    std::atomic<bool> m_propertiesOpen{false};
     int m_hotkeyOffset = 0;
     int m_hotkeyHeld = 0;
     ULONGLONG m_hotkeyNext = 0;

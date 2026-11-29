@@ -132,11 +132,39 @@ STYLE DS_SETFONT | WS_CHILD
 FONT 8, "MS Sans Serif", 400, 0, 0x1
 BEGIN
     GROUPBOX        "",IDC_STATIC,7,7,232,151
-    LTEXT           "",IDC_VERSION,14,14,183,36
-    LTEXT           "Credits:\n- SAMI format support by Sanger && Wilowisp of SPKOR\n- Handling of some basic html style modifier tags in SAMI done by [maven]",IDC_STATIC,14,50,218,34
-    LTEXT           "- Advanced Text Renderer is using the 'Rasterizer' class \nof Avery Lee's subtitler plugin\n- Command line ppage launcher by @livier",IDC_STATIC,14,84,219,26
-    LTEXT           "- Adding hotkeys, Chinese (Taiwan) && Chinese (P.R.C.) localized, Kii Ali <kiiali@cpatch.org>",IDC_STATIC,14,110,206,20
+    LTEXT           "",IDC_VERSION,14,14,218,32
+    LTEXT           "",IDC_HOTKEYS_VERSION,14,46,218,10
+    LTEXT           "Credits:\n- SAMI format support by Sanger && Wilowisp of SPKOR\n- Handling of some basic html style modifier tags in SAMI done by [maven]",IDC_STATIC,14,59,218,34
+    LTEXT           "- Advanced Text Renderer is using the 'Rasterizer' class \nof Avery Lee's subtitler plugin\n- Command line ppage launcher by @livier",IDC_STATIC,14,93,219,26
+    LTEXT           "- Adding hotkeys, Chinese (Taiwan) && Chinese (P.R.C.) localized, Kii Ali <kiiali@cpatch.org>",IDC_STATIC,14,119,206,24
 END
+
+#if defined XY_SUB_FILTER_DLL
+IDD_XYHOTKEYSPAGE DIALOGEX 0, 0, 247, 188
+STYLE DS_SETFONT | WS_CHILD
+FONT 8, "MS Sans Serif", 400, 0, 0x1
+BEGIN
+    CONTROL         "&Enable hotkeys",IDC_HOTKEY_ENABLE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,12,13,120,12
+    GROUPBOX        "Shortcuts",IDC_STATIC,7,31,232,102
+    LTEXT           "Enabled",IDC_STATIC,15,46,35,8
+    LTEXT           "Action",IDC_STATIC,50,46,104,8
+    LTEXT           "Shortcut",IDC_STATIC,159,46,70,8
+    CONTROL         "",IDC_HOTKEY_ACTION_FIRST,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,23,59,10,12
+    LTEXT           "Move subtitles up",IDC_STATIC,50,61,104,10
+    EDITTEXT        IDC_HOTKEY_FIRST,159,58,70,13,ES_AUTOHSCROLL | ES_READONLY
+    CONTROL         "",IDC_HOTKEY_ACTION_DOWN,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,23,76,10,12
+    LTEXT           "Move subtitles down",IDC_STATIC,50,78,104,10
+    EDITTEXT        IDC_HOTKEY_DOWN,159,75,70,13,ES_AUTOHSCROLL | ES_READONLY
+    CONTROL         "",IDC_HOTKEY_ACTION_RESET,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,23,93,10,12
+    LTEXT           "Reset subtitle position",IDC_STATIC,50,95,104,10
+    EDITTEXT        IDC_HOTKEY_RESET,159,92,70,13,ES_AUTOHSCROLL | ES_READONLY
+    CONTROL         "",IDC_HOTKEY_ACTION_PROPERTIES,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,23,110,10,12
+    LTEXT           "Open XySubFilter properties",IDC_STATIC,50,112,104,10
+    EDITTEXT        IDC_HOTKEY_PROPERTIES,159,109,70,13,ES_AUTOHSCROLL | ES_READONLY
+    LTEXT           "Select a shortcut field and press the desired key combination.",IDC_STATIC,12,142,218,20
+    PUSHBUTTON      "&Restore defaults",IDC_HOTKEY_DEFAULTS,12,168,75,14
+END
+#endif
 
 IDD_DVSCOLORPAGE DIALOGEX 0, 0, 247, 188
 STYLE DS_SETFONT | WS_CHILD
@@ -649,6 +677,9 @@ BEGIN
     IDS_PROJNAME2           "&Subtitle Source"
     IDS_DIVX_WARNING        "The found DivX DirectShow decoder (divx_c32.ax) may be\nincompatible with the current operating system. Please, try\nto install version 3.11 or 4.0+.\n\n(This message will appear only once per installation)"
     IDD_DVSABOUTPAGE        "&About"
+#if defined XY_SUB_FILTER_DLL
+    IDD_XYHOTKEYSPAGE        "&Hotkeys"
+#endif
     IDS_R_TEXT              "Text"
     IDS_R_VOBSUB            "VobSub"
     IDS_R_DEFTEXTPATHES     "DefTextPathes"

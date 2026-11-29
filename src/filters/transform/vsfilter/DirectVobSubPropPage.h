@@ -347,6 +347,33 @@ public:
         : CDVSPathsPPage(lpunk, phr, pName) {}
 };
 
+#ifdef XY_SUB_FILTER_DLL
+#include "SubtitleHotkeys.h"
+
+[uuid("BDF699CD-88C8-4346-BE9C-99A0680AD83B")]
+class CXySubFilterHotkeysPPage : public CBasePropertyPage
+{
+public:
+    CXySubFilterHotkeysPPage(LPUNKNOWN lpunk, HRESULT* phr);
+
+    HRESULT OnConnect(IUnknown* object) override;
+    HRESULT OnDisconnect() override;
+    HRESULT OnActivate() override;
+    HRESULT OnApplyChanges() override;
+    INT_PTR OnReceiveMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) override;
+
+private:
+    static LRESULT CALLBACK CaptureKey(HWND hwnd, UINT message, WPARAM wParam,
+                                       LPARAM lParam, UINT_PTR action, DWORD_PTR data);
+    void ShowSettings(HWND dialog);
+    void ShowChord(HWND editor, int action);
+    void MarkDirty();
+
+    CComPtr<IXySubtitleHotkeys> m_filter;
+    SubtitleHotkeys::Settings m_settings = SubtitleHotkeys::Defaults();
+};
+#endif
+
 [uuid("D0DE7ADC-7DC6-43EC-912D-ABD44D7453FB")]
 class CXySubFilterAboutPPage : public CDVSAboutPPage
 {

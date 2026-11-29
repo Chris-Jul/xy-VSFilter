@@ -1,0 +1,31 @@
+XySubFilter Hotkeys v1.1 - Chris-Jul (Windows x64)
+
+Default shortcuts
+  Ctrl + F7   Move subtitles up
+  Ctrl + F8   Move subtitles down
+  Ctrl + F9   Reset subtitle position
+  Ctrl + F10  Open the active XySubFilter properties
+
+The shortcuts are checked during subtitle frame requests while the player is
+in the foreground. The Hotkeys tab lets you capture a shortcut by focusing its
+field and pressing a key, optionally with Ctrl, Alt and/or Shift. Tab and
+Shift+Tab navigate the dialog. Windows-reserved combinations can still be
+handled by Windows. The tab supports global and per-action enable switches.
+
+Use Apply or OK to save changes for the current Windows user and apply them
+without reloading the filter. Cancel discards edits made since the last Apply.
+Restore defaults restores the four default assignments and enables all of them
+when applied. Two actions cannot share a shortcut. Editing the assignments
+preserves the current vertical offset.
+
+Install or replace v1.0
+  1. Exit Kodi DSPlayer and other programs using XySubFilter.
+  2. Back up the current DLL and its installation location.
+  3. Run Uninstall_XySubFilter.bat from the old installation directory in an
+     elevated 64-bit Command Prompt. Replace the DLL with the v1.1 x64 DLL.
+  4. Run Install_XySubFilter.bat alongside the new DLL in an elevated 64-bit
+     Command Prompt. COM registration adds the native Hotkeys page.
+  5. Start Kodi, start playback, and check Ctrl + F10 and the About tab.
+
+To roll back, close Kodi, unregister v1.1, restore the backed-up DLL and
+register it again.

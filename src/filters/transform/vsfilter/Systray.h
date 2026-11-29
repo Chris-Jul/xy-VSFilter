@@ -39,6 +39,7 @@ typedef struct
     std::function<SubtitleRenderBackend(void)> get_backend;
     std::function<SubtitleRenderBackend(void)> get_actual_backend;
     std::function<void(SubtitleRenderBackend)> set_backend;
+    std::function<void()> open_properties;
 } SystrayIconData;
 
 extern DWORD CALLBACK SystrayThreadProc(void* pParam);

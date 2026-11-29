@@ -106,6 +106,7 @@
     <ClInclude Include="SubRenderOptionsImpl.h" />
     <ClInclude Include="SubtitleInputPin2.h" />
     <ClInclude Include="Systray.h" />
+    <ClInclude Include="SubtitleHotkeys.h" />
     <ClInclude Include="Timing_Logger.h" />
     <ClInclude Include="version.h" />
     <ClInclude Include="VSFilter.h" />
